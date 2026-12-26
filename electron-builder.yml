@@ -1,0 +1,19 @@
+appId: app.eyeshine.intelligence
+productName: EYESHINE Intelligence
+copyright: Copyright © 2026 AkiraDev7004
+directories: { output: release, buildResources: resources }
+files: [out/**, resources/icon.png, package.json, LICENSE, THIRD_PARTY.md]
+npmRebuild: false
+publish: null
+win:
+  icon: resources/icon.png
+  target: [{ target: nsis, arch: [x64] }, { target: portable, arch: [x64] }]
+nsis: { oneClick: false, allowToChangeInstallationDirectory: true, perMachine: false, artifactName: 'EYESHINE-Intelligence-${version}-setup.${ext}' }
+portable: { artifactName: 'EYESHINE-Intelligence-${version}-portable.${ext}' }
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true

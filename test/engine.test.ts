@@ -87,8 +87,12 @@ describe.runIf(process.platform === 'win32')('Authenticode', () => {
   const exe = join(__dirname, '../node_modules/electron/dist/electron.exe')
   const signed = [process.execPath, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].filter(existsSync)
   beforeAll(async () => useRoots(await windowsRoots()), 30000)
+  it('trusts Microsoft roots that a fresh Windows has not installed yet', async () => {
+    useRoots([]); const r = await run(process.execPath); useRoots(await windowsRoots())
+    if (r.signature.certificates.some((c) => c.subject.startsWith('Microsoft Identity Verification Root'))) expect(r.signature.status).toBe('valid')
+  }, 60000)
   it('verifies a genuine signature and catches tampering', async () => {
-    const r = await run(signed[0]); expect(r.signature).toMatchObject({ status: 'valid' }); expect(r.verdict).toBe('unknown')
+    const r = await run(signed[0]); expect(r.signature.status, `${r.signature.summary}: ${r.signature.certificates.map((c) => `${c.subject} < ${c.issuer}`).join(' | ')}`).toBe('valid'); expect(r.verdict).toBe('unknown')
     const b = Buffer.from(fx.read(signed.at(-1)!)); b[0x2000] ^= 1; const t = await run(fx.put('tampered.exe', b)); expect(t.signature).toMatchObject({ status: 'invalid', summary: 'File was modified after signing' })
   }, 120000)
   it('reports unsigned files as unsigned', async () => { if (existsSync(exe)) expect((await run(exe)).signature.status).toBe('unsigned') }, 120000)

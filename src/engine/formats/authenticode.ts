@@ -34,6 +34,16 @@ export function authentihash(b: Buffer, pe: Pe, alg: string) {
 const name = (dn: string) => /(?:^|\n)CN=([^\n]+)/.exec(dn)?.[1] ?? dn.split('\n').join(', ')
 export const describeCert = (c: X509Certificate): CertificateInfo => ({ subject: name(c.subject ?? ''), issuer: name(c.issuer ?? ''), serial: c.serialNumber, validFrom: new Date(c.validFrom).toISOString(), validTo: new Date(c.validTo).toISOString(), thumbprint: c.fingerprint.replace(/:/g, '') })
 
+/**
+ * Microsoft's own code signing roots by SHA-256. Windows installs roots on first use, so a
+ * fresh system lacks some of these although it trusts them.
+ */
+const PINNED = new Set([
+  'CACA93B9D23D2B6FA76E8B8471931E0DF3EC6F63AF3CDBB936C41954A1872326', // ECC Product Root 2018
+  '5367F20C7ADE0E2BCA790915056D086B720C33C1FA2A2661ACF787E3292E1270', // Identity Verification Root 2020
+  'DF545BF919A2439C36983B54CDFC903DFA4F37D3996D8D84B4C31EEC6F3C163E', // Root 2010
+  '847DF6A78497943F27FC72EB93F9A637320A02B561D0A91B09E87A7807ED7C61' // Root 2011
+])
 let roots: X509Certificate[] | undefined
 let extraRoots: string[] = []
 /** DER certificates (Base64) from the operating system's own store. */
@@ -89,7 +99,7 @@ export function verifyPkcs7(p7: Buffer, contentHash: (alg: string) => Buffer): S
   const timestamp = un ? findTime(un) : undefined
   let cur = leaf, trusted = false
   for (let i = 0; i < 8 && !trusted; i++) {
-    if (trustRoots().some((r) => r.fingerprint256 === cur.fingerprint256 || (cur.checkIssued(r) && safe(() => cur.verify(r.publicKey))))) { trusted = true; break }
+    if (PINNED.has(cur.fingerprint256.replace(/:/g, '')) || trustRoots().some((r) => r.fingerprint256 === cur.fingerprint256 || (cur.checkIssued(r) && safe(() => cur.verify(r.publicKey))))) { trusted = true; break }
     const up = certs.find((c) => c !== cur && c.ca && cur.checkIssued(c) && safe(() => cur.verify(c.publicKey)))
     if (!up) break
     cur = up
